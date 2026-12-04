@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-04
+
 ### Added
 
 - `@FakeValue(of: Circle.self)` defaults a property to another type's
@@ -92,11 +94,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   closure property could use `@Fakable`. An optional closure is escaping
   already and keeps its `nil` default.
 - A closure, tuple, `any P`, `P & Q`, or metatype property is now a required
-  parameter rather than defaulting to `.fake()`, which none of them can have.
+  parameter rather than defaulting to `.fake()`, which none of them can declare.
   The enum diagnostic for a case with only such values now names them. An
-  `any P` property that relied on a `where Self ==` forwarder for `.fake()`
-  takes `@FakeValue(of:)` instead.
-
+  `any P` property whose `.fake()` used to compile through a hand-written
+  `extension P where Self == Concrete` forwarder is now required as well; give
+  it `@FakeValue(of: Concrete.self)` to keep `fake()` callable with no
+  arguments.
 - A `private` struct or enum now gets a `fileprivate fake()` rather than a
   `private` one. A `private` member is visible only inside its type and that
   type's extensions, so `fake()` could not be called from anywhere else in the
@@ -191,7 +194,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enum case selection that prefers a case without associated values, and falls
   back to the first case with defaulted values when every case has them.
 
-[Unreleased]: https://github.com/yysskk/swift-fakable/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/yysskk/swift-fakable/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/yysskk/swift-fakable/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/yysskk/swift-fakable/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/yysskk/swift-fakable/compare/0.1.0...0.2.0
 [0.1.0]: https://github.com/yysskk/swift-fakable/releases/tag/0.1.0
