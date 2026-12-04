@@ -252,4 +252,210 @@ struct FakeValueMacroTests {
             macros: testMacros
         )
     }
+
+    @Test("@FakeValue(of:) defaults the parameter to that type's fake()")
+    func fakeValueOfType() {
+        assertMacroExpansionForTesting(
+            """
+            @Fakable
+            struct Canvas {
+                @FakeValue(of: Circle.self)
+                let shape: any Shape
+                @FakeValue(of: Square.self)
+                let background: Shape & Sendable
+                @FakeValue(of: Models.Circle.self)
+                var overlay: (any Shape)?
+                @FakeValue(of: Box<Int>.self)
+                let box: any Container
+            }
+            """,
+            expandedSource: """
+                struct Canvas {
+                    let shape: any Shape
+                    let background: Shape & Sendable
+                    var overlay: (any Shape)?
+                    let box: any Container
+
+                    #if DEBUG
+                    static func fake(
+                        shape: any Shape = Circle.fake(),
+                        background: Shape & Sendable = Square.fake(),
+                        overlay: (any Shape)? = Models.Circle.fake(),
+                        box: any Container = Box<Int>.fake()
+                    ) -> Self {
+                        Self(
+                            shape: shape,
+                            background: background,
+                            overlay: overlay,
+                            box: box
+                        )
+                    }
+                    #endif
+                }
+                """,
+            macros: testMacros
+        )
+    }
+
+    @Test("@FakeValue(of:) on a public struct writes the call as it is")
+    func fakeValueOfTypeOnPublicStruct() {
+        // Unlike a declared value, the call is kept although it is not a
+        // literal: it was written for fake(), and the compiler checks that the
+        // type it names is public.
+        assertMacroExpansionForTesting(
+            """
+            @Fakable
+            public struct Canvas {
+                @FakeValue(of: Circle.self)
+                public let shape: any Shape
+            }
+            """,
+            expandedSource: """
+                public struct Canvas {
+                    public let shape: any Shape
+
+                    #if DEBUG
+                    public static func fake(
+                        shape: any Shape = Circle.fake()
+                    ) -> Self {
+                        Self(
+                            shape: shape
+                        )
+                    }
+                    #endif
+                }
+                """,
+            macros: testMacros
+        )
+    }
+
+    @Test("@FakeValue(of:) applies inside #if")
+    func fakeValueOfTypeInsideIfConfig() {
+        assertMacroExpansionForTesting(
+            """
+            @Fakable
+            struct Canvas {
+                #if os(iOS)
+                @FakeValue(of: Circle.self)
+                let shape: any Shape
+                #endif
+            }
+            """,
+            expandedSource: """
+                struct Canvas {
+                    #if os(iOS)
+                    let shape: any Shape
+                    #endif
+
+                    #if DEBUG
+                    #if os(iOS)
+                    static func fake(
+                        shape: any Shape = Circle.fake()
+                    ) -> Self {
+                        Self(
+                            shape: shape
+                        )
+                    }
+                    #else
+                    static func fake() -> Self {
+                        Self()
+                    }
+                    #endif
+                    #endif
+                }
+                """,
+            macros: testMacros
+        )
+    }
+
+    @Test("@FakeValue(of:) with a type not written as Type.self is an error")
+    func fakeValueOfUnreadableType() {
+        assertMacroExpansionForTesting(
+            """
+            @Fakable
+            struct Canvas {
+                @FakeValue(of: shapeType)
+                let shape: any Shape
+                @FakeValue(of: type(of: circle))
+                let overlay: any Shape
+            }
+            """,
+            expandedSource: """
+                struct Canvas {
+                    let shape: any Shape
+                    let overlay: any Shape
+
+                    #if DEBUG
+                    static func fake(
+                        shape: any Shape,
+                        overlay: any Shape
+                    ) -> Self {
+                        Self(
+                            shape: shape,
+                            overlay: overlay
+                        )
+                    }
+                    #endif
+                }
+                """,
+            diagnostics: [
+                DiagnosticSpec(
+                    message: "'@FakeValue(of:)' needs the type written literally as 'Type.self'",
+                    line: 3,
+                    column: 20,
+                    severity: .error
+                ),
+                DiagnosticSpec(
+                    message: "'@FakeValue(of:)' needs the type written literally as 'Type.self'",
+                    line: 5,
+                    column: 20,
+                    severity: .error
+                ),
+            ],
+            macros: testMacros
+        )
+    }
+
+    @Test("@FakeValue(of:) where it has no effect is a warning")
+    func fakeValueOfTypeOnSkippedProperty() {
+        assertMacroExpansionForTesting(
+            """
+            @Fakable
+            struct Canvas {
+                let name: String
+                @FakeValue(of: Circle.self)
+                static var shared: any Shape = Circle()
+            }
+            """,
+            expandedSource: """
+                struct Canvas {
+                    let name: String
+                    static var shared: any Shape = Circle()
+
+                    #if DEBUG
+                    static func fake(
+                        name: String = ""
+                    ) -> Self {
+                        Self(
+                            name: name
+                        )
+                    }
+                    #endif
+                }
+                """,
+            diagnostics: [
+                DiagnosticSpec(
+                    message: """
+                        '@FakeValue' has no effect here; 'fake()' takes no parameter for this \
+                        property, or its type is not '@Fakable'
+                        """,
+                    line: 4,
+                    column: 5,
+                    severity: .warning,
+                    fixIts: [FixItSpec(message: "Remove '@FakeValue'")]
+                )
+            ],
+            macros: testMacros
+        )
+    }
 }

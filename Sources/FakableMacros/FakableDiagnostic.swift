@@ -53,6 +53,9 @@ enum FakableDiagnostic: DiagnosticMessage, Error {
     /// for, or to a property of a type without `@Fakable`.
     case unusedFakeValue
 
+    /// The `of:` argument of `@FakeValue` was not written as `Type.self`.
+    case unreadableFakeValueType
+
     /// Whether this is ``unreadableCondition``.
     ///
     /// The one diagnostic with a repair that needs no guess at what was meant,
@@ -186,6 +189,12 @@ enum FakableDiagnostic: DiagnosticMessage, Error {
                     '@FakeValue' has no effect here; 'fake()' takes no parameter for this \
                     property, or its type is not '@Fakable'
                     """
+            )
+        case .unreadableFakeValueType:
+            Descriptor(
+                id: "unreadableFakeValueType",
+                severity: .error,
+                message: "'@FakeValue(of:)' needs the type written literally as 'Type.self'"
             )
         }
     }

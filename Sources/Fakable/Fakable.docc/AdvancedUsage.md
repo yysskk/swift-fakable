@@ -149,7 +149,8 @@ itself keeps that name: `case tapped(_ title: String)` gives
   and `UUID` is the nil UUID, so two fakes of the same model are equal.
 - **Only a named type falls back to `.fake()`.** A closure, tuple, `any P`,
   `P & Q`, or metatype is a required parameter instead, and a closure
-  parameter is marked `@escaping`.
+  parameter is marked `@escaping`. Give a protocol-typed property a default
+  with ``FakeValue(of:)``.
 - **Matching is on the written spelling.** `typealias UserID = String` resolves
   to `.fake()`, not `""`. Write the underlying type, make the alias target
   `@Fakable`, or pass the value explicitly.
@@ -192,6 +193,22 @@ The value is type-checked before the property's type is known, so it needs a
 type of its own: write `Role.member` rather than `.member`. It applies to a
 declaration of one property, and on a `public` type it may reference only
 public declarations, since it becomes a default argument.
+
+A property whose type has no `fake()` of its own, such as a protocol, can
+default to the fake of a conforming type with ``FakeValue(of:)``:
+
+```swift
+@Fakable
+struct Canvas {
+    @FakeValue(of: Circle.self)
+    let shape: any Shape            // defaults to Circle.fake()
+}
+```
+
+Name the type rather than writing `@FakeValue(Circle.fake())`: the argument is
+type-checked before `@Fakable` has generated `Circle.fake()`, so that spelling
+does not compile, while `Circle.self` compiles in every configuration and the
+generated method calls `Circle.fake()` only where it exists.
 
 ## Generic types
 
@@ -286,6 +303,8 @@ the declaration is valid, and the attribute simply had nothing to do.
 
 ``FakeValue(_:)`` warns where `fake()` takes no parameter for the property or
 the type is not `@Fakable`, and is an error on anything other than a property.
+``FakeValue(of:)`` does the same, and is an error on a type not written
+literally as `Type.self`.
 
 ``FakeCase()`` is an error on a case with a value the macro cannot write, on a
 second marked case, on a declaration of several cases, and on anything other

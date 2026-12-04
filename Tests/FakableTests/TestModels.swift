@@ -188,6 +188,40 @@ struct TestAccount {
     var page: Int = 1
 }
 
+/// A protocol, so a property of it has no `fake()` of its own to default to.
+protocol TestFigure: Sendable {
+    var area: Double { get }
+}
+
+@Fakable
+struct TestDisc: TestFigure, Equatable {
+    @FakeValue(1.0)
+    var radius: Double
+
+    var area: Double {
+        .pi * radius * radius
+    }
+}
+
+@Fakable
+struct TestTile: TestFigure, Equatable {
+    var side: Double
+
+    var area: Double {
+        side * side
+    }
+}
+
+@Fakable
+struct TestCanvas {
+    @FakeValue(of: TestDisc.self)
+    let shape: any TestFigure
+    @FakeValue(of: TestTile.self)
+    let background: any TestFigure & Sendable
+    @FakeValue(of: TestCoordinate.self)
+    let origin: TestCoordinate
+}
+
 @Fakable
 enum TestConnection: Equatable {
     case unknown

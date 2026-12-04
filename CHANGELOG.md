@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `@FakeValue(of: Circle.self)` defaults a property to another type's
+  `fake()`, so a protocol-typed property such as `let shape: any Shape` gets a
+  default without a hand-written `extension Shape where Self == Circle`
+  forwarder. The argument is the type rather than `Circle.fake()`, which does
+  not compile there: an attribute's argument is checked before `@Fakable`
+  generates the method, and in every configuration. The call is written only
+  into the generated `fake()`. A type not written as `Type.self` is an error.
 - The diagnostics whose repair needs no guess now carry a Fix-It, so an editor
   offers it in one click: "Remove '@FakeCase'" and "Remove '@FakeValue'" where
   a marker has no effect or cannot be used where it is, and "Replace with
@@ -86,7 +93,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   already and keeps its `nil` default.
 - A closure, tuple, `any P`, `P & Q`, or metatype property is now a required
   parameter rather than defaulting to `.fake()`, which none of them can have.
-  The enum diagnostic for a case with only such values now names them.
+  The enum diagnostic for a case with only such values now names them. An
+  `any P` property that relied on a `where Self ==` forwarder for `.fake()`
+  takes `@FakeValue(of:)` instead.
 
 - A `private` struct or enum now gets a `fileprivate fake()` rather than a
   `private` one. A `private` member is visible only inside its type and that

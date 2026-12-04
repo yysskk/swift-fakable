@@ -264,6 +264,27 @@ known, so it needs a type of its own: write `Role.member` rather than
 `.member`. Like any attached peer macro it applies to a declaration of one
 property, so split `let width, height: Int` to give each its own value.
 
+A property whose type has no `fake()` of its own, such as a protocol, can
+default to the fake of a type that conforms to it with `@FakeValue(of:)`:
+
+```swift
+protocol Shape { ... }
+
+@Fakable
+struct Circle: Shape { ... }
+
+@Fakable
+struct Canvas {
+    @FakeValue(of: Circle.self)
+    let shape: any Shape            // defaults to Circle.fake()
+}
+```
+
+Name the type rather than writing `@FakeValue(Circle.fake())`. An attribute's
+argument is type-checked before `@Fakable` has generated `Circle.fake()`, so
+that spelling does not compile; `Circle.self` does, and the generated `fake()`
+calls `Circle.fake()` only where it exists.
+
 ## Choosing When Fixtures Are Compiled
 
 By default `fake()` is wrapped in `#if DEBUG`, so it never ships in a release
@@ -318,7 +339,8 @@ expands at compile time and cannot read a value computed at run time.
 - Labeled and unlabeled associated values, as the parameters an enum's
   `fake()` takes
 - Generic structs and enums
-- Per-property defaults with `@FakeValue`, and the enum case with `@FakeCase`
+- Per-property defaults with `@FakeValue`, including another type's fake for a
+  protocol-typed property, and the enum case with `@FakeCase`
 - Configurable compilation condition (`condition:` — `#if DEBUG` by default, a custom condition, or no guard)
 
 ## Behavioral Notes
@@ -401,6 +423,7 @@ macro cannot read.
   value at the call site. A
   closure, tuple, `any P`, `P & Q`, or metatype has no `fake()` to call, so its
   parameter is required instead, and a closure parameter is marked `@escaping`.
+  Give a protocol-typed property a default with `@FakeValue(of:)`.
 - Types are matched by their written spelling, so a type alias for `String`
   resolves to `.fake()` rather than `""`, and a type of your own named `Date`
   or `URL` takes the Foundation default rather than `.fake()`. The spelling is
