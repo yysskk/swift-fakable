@@ -24,6 +24,7 @@ struct FakableDiagnosticTests {
         .conditionalFakeCase,
         .misplacedFakeValue,
         .unusedFakeValue,
+        .unreadableFakeValueType,
     ]
 
     @Test("Each diagnostic is identified by its own case name, in one domain")

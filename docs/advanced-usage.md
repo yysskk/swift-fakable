@@ -332,7 +332,9 @@ Eight details are worth spelling out:
   existential such as `any Shape`, a composition such as `Shape & Sendable`, and
   a metatype have no `fake()` to call, so each is a required parameter. A
   closure parameter is also marked `@escaping`, since `fake()` stores it; an
-  optional closure is escaping already and defaults to `nil`.
+  optional closure is escaping already and defaults to `nil`. An existential
+  can be given a default with `@FakeValue(of:)` (see
+  [Protocol-typed properties](#protocol-typed-properties)).
 - **A generic parameter gets no default.** There is no value the macro could
   write for it, so the parameter is required instead (see
   [Generic types](#generic-types)). The check is made token by token, so a type
@@ -432,6 +434,51 @@ property, a computed one, one whose type is inferred, a `let` that already has
 a value — or on a property
 of a type without `@Fakable`, and warns there. On anything other than a
 property it is an error.
+
+### Protocol-typed properties
+
+A property whose type is a protocol — `any Shape`, or a composition such as
+`Shape & Sendable` — has no `fake()` to default to, so its parameter is
+required. `@FakeValue(of:)` names a conforming type to fake it as instead:
+
+```swift
+protocol Shape { ... }
+
+@Fakable
+struct Circle: Shape { ... }
+
+@Fakable
+struct Canvas {
+    @FakeValue(of: Circle.self)
+    let shape: any Shape
+}
+
+// Generated:
+static func fake(
+    shape: any Shape = Circle.fake()
+) -> Self
+```
+
+The argument is the type, not a value, and that is what makes this work.
+`@FakeValue(Circle.fake())` does not compile: the compiler type-checks an
+attribute's argument before `@Fakable` has run, so `Circle.fake()` does not
+exist yet, and under a compilation condition it would not exist in the other
+configurations either. `Circle.self` compiles everywhere, and the macro writes
+`Circle.fake()` only into the generated method, which is guarded by the same
+condition as every other fake.
+
+The named type can be anything with a `static func fake()` that takes no
+arguments — a `@Fakable` struct or enum, or a `FakeProvider` — and the form
+works on a property of any type the named one converts to, not only on an
+existential. Write it literally as `Type.self`, since the macro reads syntax: a
+metatype held in a variable is an error. The same placement rules as
+`@FakeValue(value)` apply, and a `public` `fake()` may reference only a public
+type.
+
+This replaces a hand-written forwarder such as
+`extension Shape where Self == Circle { static func fake() -> Self { Circle.fake() } }`,
+which `fake()` no longer uses: an existential is a required parameter rather
+than defaulting to `.fake()`.
 
 ## Nested models
 
@@ -630,11 +677,12 @@ attribute simply had nothing to do:
 ```
 
 `@FakeValue` warns where it has no effect and is an error on anything other
-than a property:
+than a property, or, in the `of:` form, on a type not written as `Type.self`:
 
 ```
 '@FakeValue' has no effect here; 'fake()' takes no parameter for this property, or its type is not '@Fakable'
 '@FakeValue' can only be applied to a stored property
+'@FakeValue(of:)' needs the type written literally as 'Type.self'
 ```
 
 `@FakeCase` is an error on a case with a value the macro cannot write, on a
